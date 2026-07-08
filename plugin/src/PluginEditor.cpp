@@ -84,38 +84,47 @@ void PluginEditor::sendParamToUI (const juce::String& paramId, float value)
     if (webBrowser == nullptr)
         return;
 
-    juce::String json = "{\"type\":\"paramUpdate\",\"payload\":{\"id\":\"" +
-                        paramId + "\",\"value\":" + juce::String (value, 6) + "}}";
+    juce::DynamicObject::Ptr payload = new juce::DynamicObject();
+    payload->setProperty ("id",    paramId);
+    payload->setProperty ("value", value);
 
-    webBrowser->executeJavaScript ("window.__receiveFromJuce('" + json + "')");
+    juce::DynamicObject::Ptr root = new juce::DynamicObject();
+    root->setProperty ("type",    juce::String ("paramUpdate"));
+    root->setProperty ("payload", juce::var (payload.get()));
+
+    juce::String json = juce::JSON::toString (juce::var (root.get()), true);
+    webBrowser->executeJavaScript ("window.__receiveFromJuce('" + json.replace ("'", "\\'") + "')");
 }
 
 void PluginEditor::sendAllParamsToUI()
 {
     auto& apvts = processor.getAPVTS();
-    juce::String paramsJson = "[";
-    bool first = true;
+    juce::Array<juce::var> paramsArray;
 
     for (auto* param : apvts.processor.getParameters())
     {
         if (auto* ranged = dynamic_cast<juce::RangedAudioParameter*> (param))
         {
-            if (!first) paramsJson += ",";
-            first = false;
+            // getValue() returns the denormalised value in [min, max]
+            float val = ranged->getValue();
 
-            float val = ranged->convertFrom0to1 (ranged->getValue());
-            paramsJson += "{\"id\":\"" + ranged->getParameterID() + "\","
-                          "\"name\":\"" + ranged->getName (64) + "\","
-                          "\"value\":" + juce::String (val, 6) + ","
-                          "\"min\":" + juce::String (ranged->getNormalisableRange().start, 6) + ","
-                          "\"max\":" + juce::String (ranged->getNormalisableRange().end, 6) + ","
-                          "\"unit\":\"" + ranged->getLabel() + "\"}";
+            juce::DynamicObject::Ptr p = new juce::DynamicObject();
+            p->setProperty ("id",    ranged->getParameterID());
+            p->setProperty ("name",  ranged->getName (64));
+            p->setProperty ("value", val);
+            p->setProperty ("min",   ranged->getNormalisableRange().start);
+            p->setProperty ("max",   ranged->getNormalisableRange().end);
+            p->setProperty ("unit",  ranged->getLabel());
+            paramsArray.add (juce::var (p.get()));
         }
     }
-    paramsJson += "]";
 
-    juce::String json = "{\"type\":\"allParams\",\"payload\":" + paramsJson + "}";
-    webBrowser->executeJavaScript ("window.__receiveFromJuce('" + json + "')");
+    juce::DynamicObject::Ptr root = new juce::DynamicObject();
+    root->setProperty ("type",    juce::String ("allParams"));
+    root->setProperty ("payload", paramsArray);
+
+    juce::String json = juce::JSON::toString (juce::var (root.get()), true);
+    webBrowser->executeJavaScript ("window.__receiveFromJuce('" + json.replace ("'", "\\'") + "')");
 }
 
 // ─── React → C++ (APVTS listener) ────────────────────────────────────────────

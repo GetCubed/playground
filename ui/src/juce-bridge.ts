@@ -26,7 +26,7 @@ export function sendToJuce(message: JuceMessage): void {
 
   // JUCE 7+ WebBrowserComponent native function bridge
   if (typeof window.__JUCE__ !== 'undefined') {
-    window.__JUCE__!.postMessage(json);
+    window.__JUCE__.postMessage(json);
     return;
   }
 
