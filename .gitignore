@@ -145,3 +145,10 @@ vite.config.ts.timestamp-*
 # Astro build output
 dist/
 .astro/
+
+# JUCE / CMake build output
+build/
+plugin/resources/ui/
+
+# CMake fetch cache
+_deps/
